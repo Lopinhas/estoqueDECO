@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estoque Dinâmico & Prateleiras</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Cabeçalho -->
+        <header>
+            <h1>📦 Meu Estoque</h1>
+            <p>Gerenciamento Rápido de Prateleiras</p>
+        </header>
+
+        <!-- Barra de Busca -->
+        <section class="search-section">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="Pesquisar código, peça ou prateleira..." oninput="filtrarEstoque()">
+            </div>
+        </section>
+        <!---->
+
+        <!-- Histórico de Pesquisa do Dia (Some ao reiniciar/fechar) -->
+        <section class="history-section" id="historySection" style="display: none;">
+            <div class="history-header">
+                <span>🕒 Suas buscas recentes:</span>
+                <button class="btn-text" onclick="limparHistorico()">Limpar</button>
+            </div>
+            <div id="historyChips" class="history-chips">
+                <!-- Chips do histórico injetados via JS -->
+            </div>
+        </section>
+
+        <!-- Ações Principais -->
+        <section class="actions-section">
+            <button class="btn btn-primary" onclick="abrirModalCadastro()">➕ Novo Item</button>
+            <label for="excelInput" class="btn btn-excel">📥 Importar Excel</label>
+            <input type="file" id="excelInput" accept=".xlsx, .xls" style="display: none;" onchange="importarExcel(event)">
+        </section>
+
+        <!-- Contador e Resumo -->
+        <div class="summary-bar">
+            <span id="totalItensBadge">Total: 0 itens</span>
+            <button class="btn-text" onclick="limparBuscaFiltro()">🔄 Limpar Filtros</button>
+        </div>
+
+        <!-- Lista de Produtos Dinâmica -->
+        <section class="list-section">
+            <div id="listaEstoque" class="estoque-grid"></div>
+        </section>
+    </div>
+
+    <!-- Modal de Cadastro / Edição -->
+    <div id="modalItem" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitulo">Cadastrar Item</h3>
+                <button class="close-btn" onclick="fecharModal()">&times;</button>
+            </div>
+            <form id="formItem" onsubmit="salvarItem(event)">
+                <input type="hidden" id="itemId">
+                <div class="form-group">
+                    <label>Código do Item</label>
+                    <input type="text" id="codigoInput" required placeholder="Ex: 1612">
+                </div>
+                <div class="form-group">
+                    <label>Descrição do Item</label>
+                    <input type="text" id="descricaoInput" required placeholder="Ex: DECAL SPARK AZUL">
+                </div>
+                <div class="form-group">
+                    <label>Prateleira / Localização</label>
+                    <input type="text" id="prateleiraInput" required placeholder="Ex: 1A, 2B, Balcão">
+                </div>
+                <div class="form-group">
+                    <label>Quantidade</label>
+                    <input type="number" id="qtdInput" min="0" value="0">
+                </div>
+                <div class="form-group">
+                    <label>Observações</label>
+                    <input type="text" id="obsInput" placeholder="Ex: Referência / Código de barras">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-cancel" onclick="fecharModal()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
