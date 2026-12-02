@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventário DECO</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f172a;color:#f8fafc;font-family:Arial,sans-serif}
+.container{max-width:850px;margin:auto;padding:16px}
+header{text-align:center;margin-bottom:20px}
+header h1{color:#38bdf8}
+header p{color:#94a3b8}
+a{color:#38bdf8;text-decoration:none}
+.topo,.acoes,.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
+.btn{border:0;border-radius:8px;padding:11px 14px;font-weight:bold;cursor:pointer}
+.btn-voltar,.btn-cinza{background:#475569;color:white}
+.btn-verde{background:#16a34a;color:white}
+.btn-azul{background:#0284c7;color:white}
+.btn-vermelho{background:#dc2626;color:white}
+.resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.resumo-card{background:#1e293b;padding:14px;border-radius:10px;text-align:center}
+.resumo-card strong{display:block;font-size:1.5rem;margin-top:6px}
+.resumo-card small{color:#94a3b8}
+.busca{width:100%;padding:13px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:white;margin-bottom:12px;font-size:1rem}
+.filtros button{background:#334155;color:white;border:0;border-radius:20px;padding:9px 13px;cursor:pointer}
+.filtros button.ativo{background:#0284c7}
+.produto{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:14px;margin-bottom:10px}
+.produto-topo{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.codigo{color:#38bdf8;font-weight:bold}
+.prateleira{background:#0369a1;padding:4px 8px;border-radius:6px;font-size:.8rem}
+.descricao{font-weight:bold;margin:10px 0}
+.detalhes{font-size:.85rem;color:#94a3b8}
+.contagem{display:flex;align-items:center;gap:8px;margin-top:13px;flex-wrap:wrap}
+.contagem input{width:105px;padding:10px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:white;font-size:1rem}
+.status{font-size:.85rem;font-weight:bold;margin-top:10px}
+.ok{color:#4ade80}
+.pendente{color:#facc15}
+.divergente{color:#fb7185}
+.vazio{text-align:center;color:#94a3b8;padding:30px}
+.aviso{background:#422006;border:1px solid #a16207;padding:12px;border-radius:9px;margin:15px 0;color:#fde68a;font-size:.9rem}
+@media(max-width:500px){
+ .resumo{grid-template-columns:1fr}
+ .topo .btn,.acoes .btn{flex:1}
+}
+@media print{
+ body{background:white;color:black}
+ .topo,.acoes,.busca,.filtros,.contagem button{display:none!important}
+ .produto,.resumo-card{background:white;color:black;border:1px solid #ccc;break-inside:avoid}
+ .detalhes{color:#333}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+<h1>📋 Inventário DECO</h1>
+<p>Conferência física dos produtos do Meu Estoque</p>
+</header>
+
+<div class="topo">
+<a href="index.html" class="btn btn-voltar">← Voltar ao Meu Estoque</a>
+</div>
+
+<div class="aviso">
+<strong>Importante:</strong> a contagem não altera seu estoque automaticamente.
+As quantidades só serão atualizadas quando você clicar em
+<strong>Autorizar ajustes</strong>.
+</div>
+
+<section class="resumo">
+<div class="resumo-card">
+<small>Total de produtos</small>
+<strong id="total">0</strong>
+</div>
+<div class="resumo-card">
+<small>Já conferidos</small>
+<strong id="conferidos">0</strong>
+</div>
+<div class="resumo-card">
+<small>Divergências</small>
+<strong id="divergencias">0</strong>
+</div>
+</section>
+
+<input id="busca" class="busca"
+placeholder="🔎 Buscar código, descrição ou prateleira..."
+>
+
+<div class="filtros">
+<button class="ativo" data-filtro="todos">Todos</button>
+<button data-filtro="pendentes">Pendentes</button>
+<button data-filtro="conferidos">Conferidos</button>
+<button data-filtro="divergencias">Divergências</button>
+</div>
+
+<div class="acoes">
+<button class="btn btn-azul" id="exportar">📥 Exportar CSV</button>
+<button class="btn btn-verde" id="autorizar">✔ Autorizar ajustes</button>
+<button class="btn btn-cinza" id="imprimir">🖨 Imprimir</button>
+<button class="btn btn-vermelho" id="limpar">Limpar contagem</button>
+</div>
+
+<div id="lista"></div>
+</div>
+
+<script>
+"use strict";
+
+const CHAVE_ESTOQUE = "estoque_prateleiras_v2";
+const CHAVE_INVENTARIO = "inventario_deco_v1";
+const CHAVE_HISTORICO = "historico_ajustes_deco";
+
+let estoque = [];
+let contagens = {};
+let filtroAtual = "todos";
+
+function lerJSON(chave, padrao) {
+    try {
+        const valor = JSON.parse(localStorage.getItem(chave));
+        return valor ?? padrao;
+    } catch {
+        return padrao;
+    }
+}
+
+function chaveProduto(item) {
+    return [
+        item.codigo ?? "",
+        item.descricao ?? "",
+        item.prateleira ?? ""
+    ].map(v => String(v).trim().toLowerCase()).join("|");
+}
+
+function escapar(valor) {
+    return String(valor ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#39;"
+    })[c]);
+}
+
+function quantidadeEstoque(item) {
+    return Number(item.quantidade) || 0;
+}
+
+function carregar() {
+    estoque = lerJSON(CHAVE_ESTOQUE, []);
+    contagens = lerJSON(CHAVE_INVENTARIO, {});
+
+    if (!Array.isArray(estoque)) estoque = [];
+    if (!contagens || typeof contagens !== "object") contagens = {};
+
+    renderizar();
+}
+
+function salvarContagens() {
+    localStorage.setItem(CHAVE_INVENTARIO, JSON.stringify(contagens));
+}
+
+function estado(item) {
+    const registro = contagens[chaveProduto(item)];
+
+    if (!registro) return "pendente";
+
+    if (Number(registro.baseQuantidade) !== quantidadeEstoque(item)) {
+        return "pendente";
+    }
+
+    return Number(registro.quantidadeFisica) === quantidadeEstoque(item)
+        ? "conferido"
+        : "divergencia";
+}
+
+function renderizar() {
+    const lista = document.getElementById("lista");
+    const termo = document.getElementById("busca").value.trim().toLowerCase();
+
+    let conferidos = 0;
+    let divergencias = 0;
+
+    estoque.forEach(item => {
+        if (estado(item) === "conferido") conferidos++;
+        if (estado(item) === "divergencia") divergencias++;
+    });
+
+    document.getElementById("total").textContent = estoque.length;
+    document.getElementById("conferidos").textContent = conferidos;
+    document.getElementById("divergencias").textContent = divergencias;
+
+    const filtrados = estoque.filter(item => {
+        const texto = [
+            item.codigo,
+            item.descricao,
+            item.prateleira
+        ].join(" ").toLowerCase();
+
+        const situacao = estado(item);
+
+        const passaFiltro =
+            filtroAtual === "todos" ||
+            (filtroAtual === "pendentes" && situacao === "pendente") ||
+            (filtroAtual === "conferidos" && situacao === "conferido") ||
+            (filtroAtual === "divergencias" && situacao === "divergencia");
+
+        return texto.includes(termo) && passaFiltro;
+    });
+
+    if (!filtrados.length) {
+        lista.innerHTML = '<div class="vazio">Nenhum produto encontrado.</div>';
+        return;
+    }
+
+    lista.innerHTML = filtrados.map(item => {
+        const id = chaveProduto(item);
+        const registro = contagens[id];
+        const atual = quantidadeEstoque(item);
+        const situacao = estado(item);
+
+        let textoStatus = "⏳ Aguardando contagem";
+        let classeStatus = "pendente";
+
+        if (situacao === "conferido") {
+            textoStatus = "✓ Conferido — sem divergência";
+            classeStatus = "ok";
+        }
+
+        if (situacao === "divergencia") {
+            textoStatus = "⚠ Divergência encontrada";
+            classeStatus = "divergente";
+        }
+
+        const valorDigitado = registro &&
+            Number(registro.baseQuantidade) === atual
+            ? registro.quantidadeFisica : "";
+
+        return `
+        <div class="produto">
+            <div class="produto-topo">
+                <span class="codigo">Código: ${escapar(item.codigo)}</span>
+                <span class="prateleira">📍 ${escapar(item.prateleira || "S/N")}</span>
+            </div>
+
+            <div class="descricao">${escapar(item.descricao)}</div>
+
+            <div class="detalhes">
+                Quantidade no sistema: <strong>${atual}</strong>
+                ${registro && Number(registro.baseQuantidade) === atual
+                    ? ` | Quantidade física: <strong>${registro.quantidadeFisica}</strong>`
+                    : ""}
+            </div>
+
+            <div class="contagem">
+                <label>Contagem física:</label>
+                <input type="number" min="0" step="1"
+                    data-contagem="${escapar(id)}"
+                    value="${valorDigitado}"
+                    placeholder="Quantidade">
+                <button class="btn btn-azul"
+                    data-acao="contar"
+                    data-key="${escapar(id)}">
+                    Contar
+                </button>
+            </div>
+
+            <div class="status ${classeStatus}">${textoStatus}</div>
+        </div>`;
+    }).join("");
+}
+
+document.getElementById("lista").addEventListener("click", event => {
+    const botao = event.target.closest('[data-acao="contar"]');
+    if (!botao) return;
+
+    const id = botao.dataset.key;
+    const campo = document.querySelector(
+        `[data-contagem="${CSS.escape(id)}"]`
+    );
+
+    const item = estoque.find(p => chaveProduto(p) === id);
+
+    if (!item || !campo) return;
+
+    const valor = campo.value.trim();
+
+    if (valor === "" || !Number.isInteger(Number(valor)) || Number(valor) < 0) {
+        alert("Digite uma quantidade inteira igual ou maior que zero.");
+        return;
+    }
+
+    contagens[id] = {
+        baseQuantidade: quantidadeEstoque(item),
+        quantidadeFisica: Number(valor),
+        data: new Date().toISOString()
+    };
+
+    salvarContagens();
+    renderizar();
+});
+
+document.getElementById("busca").addEventListener("input", renderizar);
+
+document.querySelectorAll("[data-filtro]").forEach(botao => {
+    botao.addEventListener("click", () => {
+        filtroAtual = botao.dataset.filtro;
+
+        document.querySelectorAll("[data-filtro]").forEach(b =>
+            b.classList.remove("ativo")
+        );
+
+        botao.classList.add("ativo");
+        renderizar();
+    });
+});
+
+document.getElementById("autorizar").addEventListener("click", autorizarAjustes);
+
+function autorizarAjustes() {
+    const divergentes = estoque.filter(item => estado(item) === "divergencia");
+
+    if (!divergentes.length) {
+        alert("Não existem divergências conferidas para ajustar.");
+        return;
+    }
+
+    if (!confirm(
+        "ATENÇÃO!\n\nForam encontradas " + divergentes.length +
+        " divergência(s).\n\nDeseja atualizar as quantidades do Meu Estoque com as contagens físicas?"
+    )) return;
+
+    const estoqueAtual = lerJSON(CHAVE_ESTOQUE, []);
+    const historico = lerJSON(CHAVE_HISTORICO, []);
+    let ajustados = 0;
+    let ignorados = 0;
+
+    divergentes.forEach(item => {
+        const id = chaveProduto(item);
+        const registro = contagens[id];
+
+        const indice = estoqueAtual.findIndex(p => chaveProduto(p) === id);
+
+        if (indice === -1 || !registro ||
+            quantidadeEstoque(estoqueAtual[indice]) !== Number(registro.baseQuantidade)) {
+            ignorados++;
+            return;
+        }
+
+        const anterior = quantidadeEstoque(estoqueAtual[indice]);
+        const nova = Number(registro.quantidadeFisica);
+
+        estoqueAtual[indice].quantidade = nova;
+
+        historico.unshift({
+            codigo: item.codigo,
+            descricao: item.descricao,
+            prateleira: item.prateleira,
+            quantidadeAnterior: anterior,
+            quantidadeNova: nova,
+            data: new Date().toISOString()
+        });
+
+        delete contagens[id];
+        ajustados++;
+    });
+
+    localStorage.setItem(CHAVE_ESTOQUE, JSON.stringify(estoqueAtual));
+    localStorage.setItem(CHAVE_HISTORICO, JSON.stringify(historico));
+    salvarContagens();
+
+    carregar();
+
+    alert(
+        "Processo concluído!\n\nProdutos ajustados: " + ajustados +
+        "\nProdutos ignorados: " + ignorados
+    );
+}
+
+document.getElementById("limpar").addEventListener("click", () => {
+    if (!confirm("Apagar todas as contagens? O estoque principal não será alterado.")) return;
+
+    contagens = {};
+    salvarContagens();
+    renderizar();
+});
+
+document.getElementById("exportar").addEventListener("click", () => {
+    const linhas = [
+        ["Codigo", "Descricao", "Prateleira", "Quantidade sistema", "Quantidade fisica", "Situacao"]
+    ];
+
+    estoque.forEach(item => {
+        const registro = contagens[chaveProduto(item)];
+        const situacao = estado(item);
+
+        linhas.push([
+            item.codigo ?? "",
+            item.descricao ?? "",
+            item.prateleira ?? "",
+            quantidadeEstoque(item),
+            registro && Number(registro.baseQuantidade) === quantidadeEstoque(item)
+                ? registro.quantidadeFisica : "",
+            situacao === "conferido" ? "Conferido" :
+            situacao === "divergencia" ? "Divergencia" : "Pendente"
+        ]);
+    });
+
+    const csv = "\uFEFF" + linhas.map(linha =>
+        linha.map(valor =>
+            `"${String(valor).replace(/"/g, '""')}"`
+        ).join(";")
+    ).join("\n");
+
+    const arquivo = new Blob([csv], {
+        type:"text/csv;charset=utf-8;"
+    });
+
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "Inventario_DECO.csv";
+    link.click();
+
+    URL.revokeObjectURL(url);
+});
+
+document.getElementById("imprimir").addEventListener("click", () => {
+    window.print();
+});
+
+carregar();
+</script>
+</body>
+</html>
