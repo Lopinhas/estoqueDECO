@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockPro Mobile - Gestão de Estoque</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 30px; }
+
+        header { background: #0f172a; color: white; padding: 20px 16px; text-align: center; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+        header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+        header p { font-size: 0.875rem; color: #94a3b8; }
+
+        main { padding: 16px; max-width: 600px; margin: 0 auto; }
+        .card { background: var(--surface); padding: 16px; margin-top: 16px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .card h2 { font-size: 1.1rem; margin-bottom: 12px; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+
+        .form-group { margin-bottom: 10px; }
+        label { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        input, select { width: 100%; padding: 12px; margin-top: 4px; font-size: 1rem; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
+        input:focus, select:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+        .btn { width: 100%; padding: 12px; border: 0; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background 0.2s; text-align: center; text-decoration: none; display: inline-block; }
+        .btn-primary { background: var(--primary); color: white; margin-top: 8px; }
+        .btn-primary:active { background: var(--primary-dark); }
+        .btn-secondary { background: #e2e8f0; color: var(--text); }
+        
+        .mensagem { font-size: 0.875rem; font-weight: 600; margin-top: 10px; text-align: center; }
+
+        /* Lista de Produtos */
+        .grid-filtros { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 12px; }
+        
+        .produto-item { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
+        .produto-item.status-ok { border-left-color: var(--success); }
+        .produto-item.status-baixo { border-left-color: var(--warning); }
+        .produto-item.status-zero { border-left-color: var(--danger); }
+
+        .produto-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+        .produto-nome { font-weight: 700; font-size: 1rem; color: var(--text); }
+        .badge-prateleira { background: #e0f2fe; color: #0369a1; font-weight: 700; font-size: 0.75rem; padding: 4px 8px; border-radius: 6px; }
+
+        .produto-info { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+        .produto-info span { color: var(--text); font-weight: 600; }
+
+        /* Controles de Estoque (+ / -) */
+        .acoes-estoque { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f1f5f9; padding: 6px; border-radius: 8px; }
+        .qtd-control { display: flex; align-items: center; gap: 6px; }
+        .btn-qtd { width: 36px; height: 36px; padding: 0; font-size: 1.2rem; border-radius: 6px; border: 1px solid var(--border); background: white; font-weight: bold; }
+        .btn-qtd:active { background: #cbd5e1; }
+        .btn-del { background: transparent; border: 0; color: var(--danger); font-size: 0.8rem; font-weight: 600; padding: 6px 10px; cursor: pointer; }
+
+        .empty-state { text-align: center; color: var(--muted); padding: 20px 0; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>StockPro Mobile</h1>
+        <p>Controle de Prateleiras A1 a A7</p>
+    </header>
+
+    <main>
+        <!-- Form de Cadastro -->
+        <section class="card">
+            <h2>Novo Produto</h2>
+            <div class="form-group">
+                <label>Código</label>
+                <input id="codigo" placeholder="Ex: PRD001" autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label>Nome do Item</label>
+                <input id="nome" placeholder="Ex: Parafuso Sextavado">
+            </div>
+            <div class="grid-filtros">
+                <div class="form-group">
+                    <label>Quantidade</label>
+                    <input id="quantidade" type="number" min="0" placeholder="0">
+                </div>
+                <div class="form-group">
+                    <label>Prateleira</label>
+                    <select id="prateleira">
+                        <option value="A1">A1</option>
+                        <option value="A2">A2</option>
+                        <option value="A3">A3</option>
+                        <option value="A4">A4</option>
+                        <option value="A5">A5</option>
+                        <option value="A6">A6</option>
+                        <option value="A7">A7</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="cadastrar()">Salvar Produto</button>
+            <div id="mensagem" class="mensagem"></div>
+        </section>
+
+        <!-- Pesquisa e Lista -->
+        <section class="card">
+            <h2>
+                Estoque
+                <span id="total-itens" style="font-size: 0.8rem; font-weight: normal; color: var(--muted);"></span>
+            </h2>
+            
+            <div class="grid-filtros">
+                <input id="pesquisa" placeholder="Buscar por código ou nome..." oninput="filtrar()">
+                <select id="filtro-prateleira" onchange="filtrar()">
+                    <option value="TODAS">Todas</option>
+                    <option value="A1">A1</option>
+                    <option value="A2">A2</option>
+                    <option value="A3">A3</option>
+                    <option value="A4">A4</option>
+                    <option value="A5">A5</option>
+                    <option value="A6">A6</option>
+                    <option value="A7">A7</option>
+                </select>
+            </div>
+
+            <div id="lista"></div>
+        </section>
+
+        <a href="index.html" class="btn btn-secondary" style="margin-top: 16px;">← Voltar ao Início</a>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
